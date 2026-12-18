@@ -1,5 +1,7 @@
 package com.lab_programacao.sistema_monitoria.controller;
 
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import com.lab_programacao.sistema_monitoria.dto.EncontroRequest;
 import com.lab_programacao.sistema_monitoria.dto.EncontroResponse;
 import com.lab_programacao.sistema_monitoria.security.UsuarioAutenticado;
@@ -58,5 +60,23 @@ public class EncontroController {
         return encontros.listarPorTurma(turmaId, usuario.getId()).stream()
                 .map(EncontroResponse::from)
                 .toList();
+    }
+
+    @PutMapping("/encontros/{id}")
+    public EncontroResponse editar(@PathVariable Long id, @Valid @RequestBody EncontroRequest request,
+                                    @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return EncontroResponse.from(encontros.editar(id, usuario.getId(), request.titulo(), request.descricao(),
+                request.inicio(), request.fim(), request.modalidade(), request.local(), request.link()));
+    }
+
+    @PutMapping("/encontros/{id}/cancelamento")
+    public EncontroResponse cancelar(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return EncontroResponse.from(encontros.cancelar(id, usuario.getId()));
+    }
+
+    @DeleteMapping("/encontros/{id}")
+    public ResponseEntity<Void> excluir(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        encontros.excluir(id, usuario.getId());
+        return ResponseEntity.noContent().build();
     }
 }

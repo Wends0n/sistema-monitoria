@@ -48,13 +48,7 @@ public class Encontro {
     protected Encontro() {}
 
     public Encontro(String titulo, String descricao, Instant inicio, Instant fim, ModalidadeEncontro modalidade, String local, String link, StatusEncontro status, Turma turma, Usuario criador) {
-        this.titulo = titulo;
-        this.descricao = descricao;
-        this.inicio = inicio;
-        this.fim = fim;
-        this.modalidade = modalidade;
-        this.local = local;
-        this.link = link;
+        editar(titulo, descricao, inicio, fim, modalidade, local, link);
         this.status = status;
         this.turma = turma;
         this.criador = criador;
@@ -71,4 +65,17 @@ public class Encontro {
     public StatusEncontro getStatus() { return status; }
     public Turma getTurma() { return turma; }
     public Usuario getCriador() { return criador; }
+
+    public void cancelar() { status = StatusEncontro.CANCELADO; }
+
+    public void editar(String titulo, String descricao, Instant inicio, Instant fim,
+                       ModalidadeEncontro modalidade, String local, String link) {
+        this.titulo = titulo;
+        this.descricao = descricao;
+        this.inicio = inicio;
+        this.fim = fim;
+        this.modalidade = modalidade;
+        this.local = local;
+        this.link = link;
+    }
 }
