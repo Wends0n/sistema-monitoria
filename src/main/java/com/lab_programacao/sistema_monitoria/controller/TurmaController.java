@@ -1,5 +1,7 @@
 package com.lab_programacao.sistema_monitoria.controller;
 
+import com.lab_programacao.sistema_monitoria.enums.PapelTurma;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import com.lab_programacao.sistema_monitoria.dto.TurmaRequest;
 import com.lab_programacao.sistema_monitoria.dto.TurmaResponse;
 import com.lab_programacao.sistema_monitoria.security.UsuarioAutenticado;
@@ -37,27 +39,43 @@ public class TurmaController {
                 request.disciplinaId(),
                 usuario.getId());
         return ResponseEntity.created(URI.create("/api/turmas/" + turma.getId()))
-                .body(TurmaResponse.from(turma));
+                .body(TurmaResponse.from(turma, PapelTurma.PROFESSOR));
     }
 
     @GetMapping("/{id}")
     public TurmaResponse buscar(
             @PathVariable Long id,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
-        return TurmaResponse.from(turmas.buscarPorId(id, usuario.getId()));
+        return turmas.detalhar(id, usuario.getId());
     }
 
     @GetMapping
     public List<TurmaResponse> listar(@AuthenticationPrincipal UsuarioAutenticado usuario) {
-        return turmas.listarPorUsuario(usuario.getId()).stream()
-                .map(TurmaResponse::from)
-                .toList();
+        return turmas.listarRespostas(usuario.getId());
     }
 
     @PutMapping("/{id}/ativacao")
     public TurmaResponse ativar(
             @PathVariable Long id,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
-        return TurmaResponse.from(turmas.ativar(id, usuario.getId()));
+        return TurmaResponse.from(turmas.ativar(id, usuario.getId()), PapelTurma.PROFESSOR);
+    }
+
+    @PutMapping("/{id}")
+    public TurmaResponse editar(@PathVariable Long id, @Valid @RequestBody TurmaRequest request,
+                                @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return TurmaResponse.from(turmas.editar(id, usuario.getId(), request.titulo(),
+                request.periodoLetivo(), request.fusoHorario(), request.disciplinaId()), PapelTurma.PROFESSOR);
+    }
+
+    @PutMapping("/{id}/cancelamento")
+    public TurmaResponse cancelar(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return TurmaResponse.from(turmas.cancelar(id, usuario.getId()), PapelTurma.PROFESSOR);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> excluir(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        turmas.excluir(id, usuario.getId());
+        return ResponseEntity.noContent().build();
     }
 }

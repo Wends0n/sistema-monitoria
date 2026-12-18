@@ -32,6 +32,12 @@ public class Turma {
     @JoinColumn(name = "professor_responsavel_id", nullable = false)
     private Usuario professorResponsavel;
 
+    @OneToMany(mappedBy = "turma", cascade = CascadeType.REMOVE)
+    private java.util.List<Participacao> participacoes = new java.util.ArrayList<>();
+
+    @OneToMany(mappedBy = "turma", cascade = CascadeType.REMOVE)
+    private java.util.List<Encontro> encontros = new java.util.ArrayList<>();
+
     protected Turma() {}
 
     public Turma(String titulo, String periodoLetivo, String fusoHorario, StatusTurma status, Disciplina disciplina, Usuario professorResponsavel) {
@@ -52,4 +58,16 @@ public class Turma {
     public Usuario getProfessorResponsavel() { return professorResponsavel; }
 
     public void ativar() { this.status = StatusTurma.ATIVA; }
+
+    public void cancelar() {
+        status = StatusTurma.CANCELADA;
+        encontros.stream().filter(e -> e.getFim().isAfter(Instant.now())).forEach(Encontro::cancelar);
+    }
+
+    public void editar(String titulo, String periodoLetivo, String fusoHorario, Disciplina disciplina) {
+        this.titulo = titulo;
+        this.periodoLetivo = periodoLetivo;
+        this.fusoHorario = fusoHorario;
+        this.disciplina = disciplina;
+    }
 }
