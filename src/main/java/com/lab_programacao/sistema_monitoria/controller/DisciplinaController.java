@@ -1,5 +1,7 @@
 package com.lab_programacao.sistema_monitoria.controller;
 
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import com.lab_programacao.sistema_monitoria.dto.DisciplinaRequest;
 import com.lab_programacao.sistema_monitoria.dto.DisciplinaResponse;
 import com.lab_programacao.sistema_monitoria.security.UsuarioAutenticado;
@@ -32,8 +34,8 @@ public class DisciplinaController {
     public ResponseEntity<DisciplinaResponse> cadastrar(
             @Valid @RequestBody DisciplinaRequest request,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
-        usuarios.exigirProfessorHabilitado(usuario.getId());
-        var disciplina = disciplinas.cadastrar(request.nome(), request.codigo());
+        var professor = usuarios.exigirProfessorHabilitado(usuario.getId());
+        var disciplina = disciplinas.cadastrar(request.nome(), request.codigo(), professor);
         return ResponseEntity.created(URI.create("/api/disciplinas/" + disciplina.getId()))
                 .body(DisciplinaResponse.from(disciplina));
     }
@@ -46,5 +48,23 @@ public class DisciplinaController {
     @GetMapping
     public List<DisciplinaResponse> listar() {
         return disciplinas.listar().stream().map(DisciplinaResponse::from).toList();
+    }
+
+    @PutMapping("/{id}")
+    public DisciplinaResponse editar(@PathVariable Long id, @Valid @RequestBody DisciplinaRequest request,
+                                     @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return DisciplinaResponse.from(disciplinas.editar(id, usuarios.buscarPorId(usuario.getId()),
+                request.nome(), request.codigo()));
+    }
+
+    @PutMapping("/{id}/cancelamento")
+    public DisciplinaResponse cancelar(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return DisciplinaResponse.from(disciplinas.cancelar(id, usuarios.buscarPorId(usuario.getId())));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> excluir(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        disciplinas.excluir(id, usuarios.buscarPorId(usuario.getId()));
+        return ResponseEntity.noContent().build();
     }
 }
