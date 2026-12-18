@@ -18,9 +18,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 @RestController
 @RequestMapping("/api/turmas/{turmaId}/participacoes")
+@Tag(name = "Participações", description = "Vínculos de alunos e monitores às turmas.")
 public class ParticipacaoController {
     private final ParticipacaoService participacoes;
 
@@ -29,6 +33,7 @@ public class ParticipacaoController {
     }
 
     @PostMapping("/alunos")
+    @Operation(summary = "Vincular aluno por ID", security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<ParticipacaoResponse> vincularAluno(
             @PathVariable Long turmaId,
             @Valid @RequestBody ParticipacaoRequest request,
@@ -38,6 +43,7 @@ public class ParticipacaoController {
     }
 
     @PostMapping("/monitores")
+    @Operation(summary = "Vincular monitor por ID", security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<ParticipacaoResponse> vincularMonitor(
             @PathVariable Long turmaId,
             @Valid @RequestBody ParticipacaoRequest request,
@@ -47,6 +53,7 @@ public class ParticipacaoController {
     }
 
     @PostMapping("/alunos/por-email")
+    @Operation(summary = "Vincular aluno por email", security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<ParticipacaoResponse> vincularAlunoPorEmail(
             @PathVariable Long turmaId,
             @Valid @RequestBody ParticipacaoEmailRequest request,
@@ -56,6 +63,7 @@ public class ParticipacaoController {
     }
 
     @PostMapping("/monitores/por-email")
+    @Operation(summary = "Vincular monitor por email", security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<ParticipacaoResponse> vincularMonitorPorEmail(
             @PathVariable Long turmaId,
             @Valid @RequestBody ParticipacaoEmailRequest request,
@@ -65,6 +73,7 @@ public class ParticipacaoController {
     }
 
     @GetMapping
+    @Operation(summary = "Listar participações da turma", security = @SecurityRequirement(name = "bearerAuth"))
     public List<ParticipacaoResponse> listar(
             @PathVariable Long turmaId,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
@@ -72,18 +81,21 @@ public class ParticipacaoController {
     }
 
     @PutMapping("/{id}")
+    @Operation(summary = "Alterar papel da participação", security = @SecurityRequirement(name = "bearerAuth"))
     public ParticipacaoResponse editar(@PathVariable Long turmaId, @PathVariable Long id,
             @Valid @RequestBody PapelRequest request, @AuthenticationPrincipal UsuarioAutenticado usuario) {
         return participacoes.editar(turmaId, id, usuario.getId(), request.papel());
     }
 
     @PutMapping("/{id}/cancelamento")
+    @Operation(summary = "Cancelar participação", security = @SecurityRequirement(name = "bearerAuth"))
     public ParticipacaoResponse cancelar(@PathVariable Long turmaId, @PathVariable Long id,
                                          @AuthenticationPrincipal UsuarioAutenticado usuario) {
         return participacoes.cancelar(turmaId, id, usuario.getId());
     }
 
     @DeleteMapping("/{id}")
+    @Operation(summary = "Remover participação", security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<Void> excluir(@PathVariable Long turmaId, @PathVariable Long id,
                                         @AuthenticationPrincipal UsuarioAutenticado usuario) {
         participacoes.excluir(turmaId, id, usuario.getId());

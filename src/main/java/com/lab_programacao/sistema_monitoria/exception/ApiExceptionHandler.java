@@ -10,6 +10,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
@@ -17,6 +19,11 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    @ExceptionHandler(AuthenticationException.class)
+    ResponseEntity<ErroResponse> autenticacao(AuthenticationException e, HttpServletRequest r) {
+        return resposta(HttpStatus.UNAUTHORIZED.value(), "Credenciais inválidas", r, Map.of());
+    }
+
     @ExceptionHandler(RecursoNaoEncontradoException.class)
     ResponseEntity<ErroResponse> ausente(RecursoNaoEncontradoException e, HttpServletRequest r) {
         return resposta(404, e.getMessage(), r, Map.of());

@@ -17,9 +17,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 @RestController
 @RequestMapping("/api")
+@Tag(name = "Encontros", description = "Agendamento e gerenciamento de encontros das turmas.")
 public class EncontroController {
     private final EncontroService encontros;
 
@@ -28,6 +32,7 @@ public class EncontroController {
     }
 
     @PostMapping("/turmas/{turmaId}/encontros")
+    @Operation(summary = "Agendar encontro", security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<EncontroResponse> agendar(
             @PathVariable Long turmaId,
             @Valid @RequestBody EncontroRequest request,
@@ -47,6 +52,7 @@ public class EncontroController {
     }
 
     @GetMapping("/encontros/{id}")
+    @Operation(summary = "Consultar encontro", security = @SecurityRequirement(name = "bearerAuth"))
     public EncontroResponse buscar(
             @PathVariable Long id,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
@@ -54,6 +60,7 @@ public class EncontroController {
     }
 
     @GetMapping("/turmas/{turmaId}/encontros")
+    @Operation(summary = "Listar encontros da turma", security = @SecurityRequirement(name = "bearerAuth"))
     public List<EncontroResponse> listar(
             @PathVariable Long turmaId,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
@@ -63,6 +70,7 @@ public class EncontroController {
     }
 
     @PutMapping("/encontros/{id}")
+    @Operation(summary = "Editar encontro", security = @SecurityRequirement(name = "bearerAuth"))
     public EncontroResponse editar(@PathVariable Long id, @Valid @RequestBody EncontroRequest request,
                                     @AuthenticationPrincipal UsuarioAutenticado usuario) {
         return EncontroResponse.from(encontros.editar(id, usuario.getId(), request.titulo(), request.descricao(),
@@ -70,11 +78,13 @@ public class EncontroController {
     }
 
     @PutMapping("/encontros/{id}/cancelamento")
+    @Operation(summary = "Cancelar encontro", security = @SecurityRequirement(name = "bearerAuth"))
     public EncontroResponse cancelar(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado usuario) {
         return EncontroResponse.from(encontros.cancelar(id, usuario.getId()));
     }
 
     @DeleteMapping("/encontros/{id}")
+    @Operation(summary = "Excluir encontro", security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<Void> excluir(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado usuario) {
         encontros.excluir(id, usuario.getId());
         return ResponseEntity.noContent().build();

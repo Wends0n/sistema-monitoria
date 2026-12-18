@@ -1,20 +1,22 @@
 package com.lab_programacao.sistema_monitoria.security;
 
 import org.springframework.scheduling.annotation.EnableAsync;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.access.intercept.AuthorizationFilter;
-import com.lab_programacao.sistema_monitoria.repository.UsuarioRepository;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import com.lab_programacao.sistema_monitoria.service.TokenService;
 
 @Configuration
 @EnableAsync
@@ -31,45 +33,28 @@ public class SecurityConfig {
     }
 
     @Bean
+    AuthenticationManager authenticationManager(DaoAuthenticationProvider provider) {
+        return new ProviderManager(provider);
+    }
+
+    @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, DaoAuthenticationProvider provider,
-                                             UsuarioRepository usuarios) throws Exception {
+                                             TokenService tokens, UserDetailsService usuarios) throws Exception {
+        var jwtFilter = new JwtAuthenticationFilter(tokens, usuarios);
         http.authenticationProvider(provider)
-            .addFilterBefore((request, response, chain) -> {
-                var auth = SecurityContextHolder.getContext().getAuthentication();
-                if (auth != null && auth.getPrincipal() instanceof UsuarioAutenticado principal
-                        && !usuarios.existsByIdAndVersaoCredencial(principal.getId(), principal.getVersaoCredencial())) {
-                    SecurityContextHolder.clearContext();
-                    var session = ((jakarta.servlet.http.HttpServletRequest) request).getSession(false);
-                    if (session != null) session.invalidate();
-                    erro((HttpServletResponse) response, 401, "Credenciais alteradas. Entre novamente");
-                    return;
-                }
-                chain.doFilter(request, response);
-            }, AuthorizationFilter.class)
+            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/cadastro", "/api/auth/login",
+                .requestMatchers("/api/auth/login", "/api/auth/cadastro",
                         "/api/auth/recuperar-senha", "/api/auth/redefinir-senha").permitAll()
+                .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/error").permitAll()
                 .anyRequest().authenticated())
-            // CSRF permanece habilitado, inclusive no login, cadastro e logout.
+            .csrf(csrf -> csrf.disable())
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .requestCache(cache -> cache.disable())
-            .formLogin(login -> login
-                .loginPage("/api/auth/login")
-                .loginProcessingUrl("/api/auth/login")
-                .usernameParameter("email")
-                .passwordParameter("senha")
-                .successHandler((request, response, auth) -> response.setStatus(204))
-                .failureHandler((request, response, error) -> erro(response, 401, "Credenciais inválidas")))
-            .logout(logout -> logout
-                .logoutUrl("/api/auth/logout")
-                .invalidateHttpSession(true)
-                .clearAuthentication(true)
-                .deleteCookies("JSESSIONID")
-                .logoutSuccessHandler((request, response, auth) -> response.setStatus(204)))
             .exceptionHandling(errors -> errors
                 .authenticationEntryPoint((request, response, error) -> erro(response, 401, "Autenticação necessária"))
-                .accessDeniedHandler((request, response, error) -> erro(response, 403, "Acesso negado ou token CSRF inválido")));
+                .accessDeniedHandler((request, response, error) -> erro(response, 403, "Acesso negado")));
         return http.build();
     }
 

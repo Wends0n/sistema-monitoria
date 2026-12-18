@@ -18,9 +18,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 @RestController
 @RequestMapping("/api/disciplinas")
+@Tag(name = "Disciplinas", description = "Consulta e gerenciamento de disciplinas.")
 public class DisciplinaController {
     private final DisciplinaService disciplinas;
     private final UsuarioService usuarios;
@@ -31,6 +35,7 @@ public class DisciplinaController {
     }
 
     @PostMapping
+    @Operation(summary = "Cadastrar disciplina", security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<DisciplinaResponse> cadastrar(
             @Valid @RequestBody DisciplinaRequest request,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
@@ -41,16 +46,19 @@ public class DisciplinaController {
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Consultar disciplina")
     public DisciplinaResponse buscar(@PathVariable Long id) {
         return DisciplinaResponse.from(disciplinas.buscarPorId(id));
     }
 
     @GetMapping
+    @Operation(summary = "Listar disciplinas")
     public List<DisciplinaResponse> listar() {
         return disciplinas.listar().stream().map(DisciplinaResponse::from).toList();
     }
 
     @PutMapping("/{id}")
+    @Operation(summary = "Editar disciplina", security = @SecurityRequirement(name = "bearerAuth"))
     public DisciplinaResponse editar(@PathVariable Long id, @Valid @RequestBody DisciplinaRequest request,
                                      @AuthenticationPrincipal UsuarioAutenticado usuario) {
         return DisciplinaResponse.from(disciplinas.editar(id, usuarios.buscarPorId(usuario.getId()),
@@ -58,11 +66,13 @@ public class DisciplinaController {
     }
 
     @PutMapping("/{id}/cancelamento")
+    @Operation(summary = "Cancelar disciplina", security = @SecurityRequirement(name = "bearerAuth"))
     public DisciplinaResponse cancelar(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado usuario) {
         return DisciplinaResponse.from(disciplinas.cancelar(id, usuarios.buscarPorId(usuario.getId())));
     }
 
     @DeleteMapping("/{id}")
+    @Operation(summary = "Excluir disciplina", security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<Void> excluir(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado usuario) {
         disciplinas.excluir(id, usuarios.buscarPorId(usuario.getId()));
         return ResponseEntity.noContent().build();

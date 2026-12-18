@@ -18,9 +18,13 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 @RestController
 @RequestMapping("/api/turmas")
+@Tag(name = "Turmas", description = "Criação, consulta e gerenciamento de turmas.")
 public class TurmaController {
     private final TurmaService turmas;
 
@@ -29,6 +33,7 @@ public class TurmaController {
     }
 
     @PostMapping
+    @Operation(summary = "Criar turma", security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<TurmaResponse> criar(
             @Valid @RequestBody TurmaRequest request,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
@@ -43,6 +48,7 @@ public class TurmaController {
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Consultar turma", security = @SecurityRequirement(name = "bearerAuth"))
     public TurmaResponse buscar(
             @PathVariable Long id,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
@@ -50,11 +56,13 @@ public class TurmaController {
     }
 
     @GetMapping
+    @Operation(summary = "Listar minhas turmas", security = @SecurityRequirement(name = "bearerAuth"))
     public List<TurmaResponse> listar(@AuthenticationPrincipal UsuarioAutenticado usuario) {
         return turmas.listarRespostas(usuario.getId());
     }
 
     @PutMapping("/{id}/ativacao")
+    @Operation(summary = "Ativar turma", security = @SecurityRequirement(name = "bearerAuth"))
     public TurmaResponse ativar(
             @PathVariable Long id,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
@@ -62,6 +70,7 @@ public class TurmaController {
     }
 
     @PutMapping("/{id}")
+    @Operation(summary = "Editar turma", security = @SecurityRequirement(name = "bearerAuth"))
     public TurmaResponse editar(@PathVariable Long id, @Valid @RequestBody TurmaRequest request,
                                 @AuthenticationPrincipal UsuarioAutenticado usuario) {
         return TurmaResponse.from(turmas.editar(id, usuario.getId(), request.titulo(),
@@ -69,11 +78,13 @@ public class TurmaController {
     }
 
     @PutMapping("/{id}/cancelamento")
+    @Operation(summary = "Cancelar turma", security = @SecurityRequirement(name = "bearerAuth"))
     public TurmaResponse cancelar(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado usuario) {
         return TurmaResponse.from(turmas.cancelar(id, usuario.getId()), PapelTurma.PROFESSOR);
     }
 
     @DeleteMapping("/{id}")
+    @Operation(summary = "Excluir turma", security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<Void> excluir(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado usuario) {
         turmas.excluir(id, usuario.getId());
         return ResponseEntity.noContent().build();

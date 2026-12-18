@@ -17,9 +17,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 @RestController
 @RequestMapping("/api/usuarios")
+@Tag(name = "Usuários", description = "Consulta de usuários e habilitação de professores.")
 public class UsuarioController {
     private final UsuarioService usuarios;
 
@@ -29,23 +33,27 @@ public class UsuarioController {
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Listar usuários", security = @SecurityRequirement(name = "bearerAuth"))
     public List<UsuarioResponse> listar() {
         return usuarios.listar().stream().map(UsuarioResponse::from).toList();
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN') or #id == principal.id")
+    @Operation(summary = "Consultar usuário", security = @SecurityRequirement(name = "bearerAuth"))
     public UsuarioResponse buscar(@PathVariable Long id) {
         return UsuarioResponse.from(usuarios.buscarPorId(id));
     }
 
     @PutMapping("/{id}/habilitacao-professor")
     @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Habilitar professor", security = @SecurityRequirement(name = "bearerAuth"))
     public UsuarioResponse habilitarProfessor(@PathVariable Long id) {
         return UsuarioResponse.from(usuarios.habilitarProfessor(id));
     }
 
     @GetMapping("/busca")
+    @Operation(summary = "Buscar usuário por email", security = @SecurityRequirement(name = "bearerAuth"))
     public UsuarioBuscaResponse buscarPorEmail(@RequestParam @NotBlank @Email @Size(max = 255) String email,
                                                @AuthenticationPrincipal UsuarioAutenticado usuario) {
         usuarios.exigirProfessorHabilitado(usuario.getId());
@@ -55,6 +63,7 @@ public class UsuarioController {
 
     @DeleteMapping("/{id}/habilitacao-professor")
     @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Desabilitar professor", security = @SecurityRequirement(name = "bearerAuth"))
     public UsuarioResponse desabilitarProfessor(@PathVariable Long id) {
         return UsuarioResponse.from(usuarios.desabilitarProfessor(id));
     }
