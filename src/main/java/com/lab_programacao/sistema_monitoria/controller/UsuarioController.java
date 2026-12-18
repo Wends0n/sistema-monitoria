@@ -1,5 +1,13 @@
 package com.lab_programacao.sistema_monitoria.controller;
 
+import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Email;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import com.lab_programacao.sistema_monitoria.security.UsuarioAutenticado;
+import com.lab_programacao.sistema_monitoria.dto.UsuarioBuscaResponse;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import com.lab_programacao.sistema_monitoria.dto.UsuarioResponse;
 import com.lab_programacao.sistema_monitoria.service.UsuarioService;
 import java.util.List;
@@ -35,5 +43,19 @@ public class UsuarioController {
     @PreAuthorize("hasRole('ADMIN')")
     public UsuarioResponse habilitarProfessor(@PathVariable Long id) {
         return UsuarioResponse.from(usuarios.habilitarProfessor(id));
+    }
+
+    @GetMapping("/busca")
+    public UsuarioBuscaResponse buscarPorEmail(@RequestParam @NotBlank @Email @Size(max = 255) String email,
+                                               @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        usuarios.exigirProfessorHabilitado(usuario.getId());
+        var encontrado = usuarios.buscarPorEmail(email);
+        return new UsuarioBuscaResponse(encontrado.getId(), encontrado.getNome(), encontrado.getEmail());
+    }
+
+    @DeleteMapping("/{id}/habilitacao-professor")
+    @PreAuthorize("hasRole('ADMIN')")
+    public UsuarioResponse desabilitarProfessor(@PathVariable Long id) {
+        return UsuarioResponse.from(usuarios.desabilitarProfessor(id));
     }
 }

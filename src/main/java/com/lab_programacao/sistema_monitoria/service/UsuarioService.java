@@ -31,10 +31,7 @@ public class UsuarioService {
         nome = Validacao.texto(nome, "Nome");
         email = Validacao.texto(email, "E-mail").toLowerCase(Locale.ROOT);
         if (!validator.validate(new Email(email)).isEmpty()) throw new RegraNegocioException("E-mail inválido");
-        if (senha == null || senha.isBlank() || senha.length() < 12
-                || senha.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new RegraNegocioException("Senha deve ter pelo menos 12 caracteres e no máximo 72 bytes UTF-8");
-        }
+        validarSenha(senha);
         if (repository.existsByEmail(email)) throw new ConflitoException("E-mail já cadastrado");
         Usuario usuario = new Usuario(nome, email);
         usuario.definirSenhaHash(passwordEncoder.encode(senha));
@@ -85,5 +82,51 @@ public class UsuarioService {
         Usuario usuario = buscarPorId(id);
         if (!usuario.isProfessorHabilitado()) throw new AcessoNegadoException("Conta não habilitada como professor");
         return usuario;
+    }
+
+    private void validarSenha(String senha) {
+        if (senha == null || senha.isBlank() || senha.length() < 12
+                || senha.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new RegraNegocioException("Senha deve ter pelo menos 12 caracteres e no máximo 72 bytes UTF-8");
+        }
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public Usuario desabilitarProfessor(Long id) {
+        Usuario usuario = buscarPorId(id);
+        usuario.desabilitarProfessor();
+        return usuario;
+    }
+
+    @Transactional
+    public Usuario editarPerfil(Long id, String nome, String email, String senhaAtual) {
+        Usuario usuario = buscarPorId(id);
+        email = Validacao.texto(email, "E-mail").toLowerCase(Locale.ROOT);
+        if (!usuario.getEmail().equals(email)) {
+            conferirSenha(usuario, senhaAtual);
+            if (!validator.validate(new Email(email)).isEmpty()) throw new RegraNegocioException("E-mail inválido");
+            if (repository.existsByEmail(email)) throw new ConflitoException("E-mail já cadastrado");
+        }
+        usuario.editarPerfil(Validacao.texto(nome, "Nome"), email);
+        return usuario;
+    }
+
+    private void conferirSenha(Usuario usuario, String senha) {
+        if (senha == null || senha.getBytes(StandardCharsets.UTF_8).length > 72
+                || !passwordEncoder.matches(senha, usuario.getSenhaHash()))
+            throw new AcessoNegadoException("Senha atual inválida");
+    }
+
+    @Transactional
+    public void trocarSenha(Long id, String senhaAtual, String novaSenha) {
+        Usuario usuario = buscarPorId(id);
+        conferirSenha(usuario, senhaAtual);
+        redefinirSenha(usuario, novaSenha);
+    }
+
+    void redefinirSenha(Usuario usuario, String novaSenha) {
+        validarSenha(novaSenha);
+        usuario.definirSenhaHash(passwordEncoder.encode(novaSenha));
     }
 }
