@@ -29,6 +29,11 @@ public class ApiExceptionHandler {
     ResponseEntity<ErroResponse> conflito(ConflitoException e, HttpServletRequest r) {
         return resposta(409, e.getMessage(), r, Map.of());
     }
+    @ExceptionHandler(org.springframework.dao.OptimisticLockingFailureException.class)
+    ResponseEntity<ErroResponse> concorrencia(Exception e, HttpServletRequest r) {
+        return resposta(409, "Registro alterado. Tente novamente", r, Map.of());
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<ErroResponse> integridade(DataIntegrityViolationException e, HttpServletRequest r) {
         return resposta(409, "Operação conflita com registros existentes", r, Map.of());

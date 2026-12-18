@@ -1,5 +1,9 @@
 package com.lab_programacao.sistema_monitoria.security;
 
+import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import com.lab_programacao.sistema_monitoria.repository.UsuarioRepository;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.context.annotation.Bean;
@@ -13,6 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
+@EnableAsync
 @EnableMethodSecurity
 public class SecurityConfig {
     @Bean
@@ -26,11 +31,25 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, DaoAuthenticationProvider provider) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, DaoAuthenticationProvider provider,
+                                             UsuarioRepository usuarios) throws Exception {
         http.authenticationProvider(provider)
+            .addFilterBefore((request, response, chain) -> {
+                var auth = SecurityContextHolder.getContext().getAuthentication();
+                if (auth != null && auth.getPrincipal() instanceof UsuarioAutenticado principal
+                        && !usuarios.existsByIdAndVersaoCredencial(principal.getId(), principal.getVersaoCredencial())) {
+                    SecurityContextHolder.clearContext();
+                    var session = ((jakarta.servlet.http.HttpServletRequest) request).getSession(false);
+                    if (session != null) session.invalidate();
+                    erro((HttpServletResponse) response, 401, "Credenciais alteradas. Entre novamente");
+                    return;
+                }
+                chain.doFilter(request, response);
+            }, AuthorizationFilter.class)
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/cadastro", "/api/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/cadastro", "/api/auth/login",
+                        "/api/auth/recuperar-senha", "/api/auth/redefinir-senha").permitAll()
                 .requestMatchers("/error").permitAll()
                 .anyRequest().authenticated())
             // CSRF permanece habilitado, inclusive no login, cadastro e logout.

@@ -1,5 +1,11 @@
 package com.lab_programacao.sistema_monitoria.controller;
 
+import com.lab_programacao.sistema_monitoria.dto.RedefinirSenhaRequest;
+import com.lab_programacao.sistema_monitoria.dto.RecuperarSenhaRequest;
+import com.lab_programacao.sistema_monitoria.service.RecuperacaoSenhaService;
+import org.springframework.web.bind.annotation.PutMapping;
+import com.lab_programacao.sistema_monitoria.dto.TrocaSenhaRequest;
+import com.lab_programacao.sistema_monitoria.dto.PerfilRequest;
 import com.lab_programacao.sistema_monitoria.dto.PerfilResponse;
 import com.lab_programacao.sistema_monitoria.dto.UsuarioRequest;
 import com.lab_programacao.sistema_monitoria.dto.UsuarioResponse;
@@ -21,7 +27,10 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
     private final UsuarioService usuarios;
 
-    public AuthController(UsuarioService usuarios) {
+    private final RecuperacaoSenhaService recuperacao;
+
+    public AuthController(UsuarioService usuarios, RecuperacaoSenhaService recuperacao) {
+        this.recuperacao = recuperacao;
         this.usuarios = usuarios;
     }
 
@@ -43,4 +52,31 @@ public class AuthController {
     }
 
     public record CsrfResponse(String headerName, String parameterName, String token) {}
+
+    @PutMapping("/me")
+    public PerfilResponse editar(@Valid @RequestBody PerfilRequest request,
+                                  @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return PerfilResponse.from(usuarios.editarPerfil(usuario.getId(), request.nome(),
+                request.email(), request.senhaAtual()));
+    }
+
+    @PutMapping("/senha")
+    public ResponseEntity<Void> trocarSenha(@Valid @RequestBody TrocaSenhaRequest request,
+                                            @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        usuarios.trocarSenha(usuario.getId(), request.senhaAtual(), request.novaSenha());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/recuperar-senha")
+    public ResponseEntity<Void> recuperar(@Valid @RequestBody RecuperarSenhaRequest request) {
+        if (!recuperacao.disponivel()) return ResponseEntity.status(503).build();
+        recuperacao.solicitar(request.email());
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/redefinir-senha")
+    public ResponseEntity<Void> redefinir(@Valid @RequestBody RedefinirSenhaRequest request) {
+        recuperacao.redefinir(request.token(), request.novaSenha());
+        return ResponseEntity.noContent().build();
+    }
 }
