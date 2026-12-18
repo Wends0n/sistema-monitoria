@@ -242,4 +242,84 @@ class ControllersTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.administrador").value(true));
     }
+
+    @Test void buscaRestritaEPapeisNaTurma() throws Exception {
+        var url = "/api/usuarios/busca";
+        mvc.perform(como(get(url).param("email", aluno.getEmail()), monitor)).andExpect(status().isForbidden());
+        mvc.perform(como(get(url).param("email", aluno.getEmail().toUpperCase(java.util.Locale.ROOT)), professor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(aluno.getId()))
+                .andExpect(jsonPath("$.nome").value("Aluno")).andExpect(jsonPath("$.email").value(aluno.getEmail()))
+                .andExpect(jsonPath("$.professorHabilitado").doesNotExist())
+                .andExpect(jsonPath("$.administrador").doesNotExist()).andExpect(jsonPath("$.senhaHash").doesNotExist());
+        mvc.perform(como(get("/api/turmas"), monitor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].meuPapel").value("MONITOR"))
+                .andExpect(jsonPath("$[0].disciplinaNome").value("Algoritmos"))
+                .andExpect(jsonPath("$[0].disciplinaCodigo").value(disciplina.getCodigo()))
+                .andExpect(jsonPath("$[0].professorResponsavelNome").value("Professor"));
+        mvc.perform(como(get("/api/turmas/{id}", turma.getId()), aluno))
+                .andExpect(jsonPath("$.meuPapel").value("ALUNO"));
+        mvc.perform(como(get("/api/auth/me"), admin)).andExpect(jsonPath("$.administrador").value(true));
+    }
+
+    @Test void desabilitacaoRevogaAcessoMesmoComSessaoAnterior() throws Exception {
+        String url = "/api/usuarios/" + professor.getId() + "/habilitacao-professor";
+        mvc.perform(como(delete(url), aluno)).andExpect(status().isForbidden());
+        mvc.perform(como(delete(url), admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.professorHabilitado").value(false));
+        mvc.perform(como(delete("/api/turmas/{id}", turma.getId()), professor)).andExpect(status().isForbidden());
+        mvc.perform(como(get("/api/usuarios/busca").param("email", aluno.getEmail()), professor))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test void editaCancelaRevinculaERemoveParticipante() throws Exception {
+        String base = "/api/turmas/" + turma.getId() + "/participacoes";
+        var p = participacoes.findByUsuarioIdAndTurmaIdAndStatus(aluno.getId(), turma.getId(), StatusParticipacao.ATIVA).orElseThrow();
+        var responsavel = participacoes.findByUsuarioIdAndTurmaIdAndStatus(professor.getId(), turma.getId(), StatusParticipacao.ATIVA).orElseThrow();
+        String url = base + "/" + p.getId();
+        mvc.perform(como(delete(base + "/" + responsavel.getId()), professor)).andExpect(status().isConflict());
+        mvc.perform(como(delete(url), monitor)).andExpect(status().isForbidden());
+        mvc.perform(como(put(url), professor).contentType(MediaType.APPLICATION_JSON).content("{\"papel\":\"MONITOR\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.papel").value("MONITOR"));
+        mvc.perform(como(put(url + "/cancelamento"), professor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELADA"));
+        mvc.perform(como(get(base), aluno)).andExpect(status().isForbidden());
+        mvc.perform(como(post(base + "/alunos"), professor).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"usuarioId\":" + aluno.getId() + "}")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(p.getId())).andExpect(jsonPath("$.status").value("ATIVA"));
+        mvc.perform(como(delete(url), professor)).andExpect(status().isNoContent());
+        assertThat(participacoes.existsById(p.getId())).isFalse();
+    }
+
+    @Test void gerenciaEncontro() throws Exception {
+        String url = "/api/encontros/" + encontro().getId();
+        mvc.perform(como(delete(url), aluno)).andExpect(status().isForbidden());
+        mvc.perform(como(put(url), monitor).contentType(MediaType.APPLICATION_JSON).content(encontroJson()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.local").value("Sala 1"))
+                .andExpect(jsonPath("$.criadorNome").value("Monitor"));
+        mvc.perform(como(put(url + "/cancelamento"), professor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELADO"));
+        mvc.perform(como(delete(url), monitor)).andExpect(status().isNoContent());
+    }
+
+    @Test void gerenciaTurmaEDisciplina() throws Exception {
+        String url = "/api/turmas/" + turma.getId();
+        String disc = "/api/disciplinas/" + disciplina.getId();
+        var e = encontro();
+        mvc.perform(como(put(url), professor).contentType(MediaType.APPLICATION_JSON).content(turmaJson()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.titulo").value("Nova"));
+        mvc.perform(como(put(disc + "/cancelamento"), admin)).andExpect(status().isConflict());
+        mvc.perform(como(delete(disc), admin)).andExpect(status().isConflict());
+        mvc.perform(como(put(url + "/cancelamento"), professor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELADA"));
+        assertThat(encontros.findById(e.getId()).orElseThrow().getStatus()).isEqualTo(StatusEncontro.CANCELADO);
+        mvc.perform(como(delete(url), professor)).andExpect(status().isNoContent());
+        assertThat(encontros.existsById(e.getId())).isFalse();
+        assertThat(participacoes.findByTurmaId(turma.getId())).isEmpty();
+        mvc.perform(como(put(disc), admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"Lógica\",\"codigo\":\"" + disciplina.getCodigo() + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nome").value("Lógica"));
+        mvc.perform(como(put(disc + "/cancelamento"), admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelada").value(true));
+        mvc.perform(como(delete(disc), admin)).andExpect(status().isNoContent());
+    }
 }
