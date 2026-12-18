@@ -1,5 +1,8 @@
 package com.lab_programacao.sistema_monitoria.controller;
 
+import com.lab_programacao.sistema_monitoria.dto.PapelRequest;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import com.lab_programacao.sistema_monitoria.dto.ParticipacaoEmailRequest;
 import com.lab_programacao.sistema_monitoria.dto.ParticipacaoRequest;
 import com.lab_programacao.sistema_monitoria.dto.ParticipacaoResponse;
@@ -66,5 +69,24 @@ public class ParticipacaoController {
             @PathVariable Long turmaId,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
         return participacoes.listarRespostasPorTurma(turmaId, usuario.getId());
+    }
+
+    @PutMapping("/{id}")
+    public ParticipacaoResponse editar(@PathVariable Long turmaId, @PathVariable Long id,
+            @Valid @RequestBody PapelRequest request, @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return participacoes.editar(turmaId, id, usuario.getId(), request.papel());
+    }
+
+    @PutMapping("/{id}/cancelamento")
+    public ParticipacaoResponse cancelar(@PathVariable Long turmaId, @PathVariable Long id,
+                                         @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return participacoes.cancelar(turmaId, id, usuario.getId());
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> excluir(@PathVariable Long turmaId, @PathVariable Long id,
+                                        @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        participacoes.excluir(turmaId, id, usuario.getId());
+        return ResponseEntity.noContent().build();
     }
 }

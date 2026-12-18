@@ -1,5 +1,7 @@
 package com.lab_programacao.sistema_monitoria.service;
 
+import com.lab_programacao.sistema_monitoria.exception.RegraNegocioException;
+import com.lab_programacao.sistema_monitoria.exception.RecursoNaoEncontradoException;
 import com.lab_programacao.sistema_monitoria.dto.ParticipacaoResponse;
 import com.lab_programacao.sistema_monitoria.entity.Participacao;
 import com.lab_programacao.sistema_monitoria.entity.Turma;
@@ -45,25 +47,56 @@ public class ParticipacaoService {
     }
 
     private Participacao vincularPorEmail(Long turmaId, String email, Long executorId, PapelTurma papel) {
-        Turma turma = acesso.exigirResponsavel(turmaId, executorId);
-        Usuario usuario = usuarios.buscarPorEmail(email);
-        if (repository.existsByUsuarioIdAndTurmaId(usuario.getId(), turmaId)) {
-            throw new ConflitoException("Usuário já vinculado à turma");
-        }
-        Participacao salva = repository.save(new Participacao(papel, StatusParticipacao.ATIVA, usuario, turma));
-        salva.getUsuario().getNome();
-        return salva;
+        Turma turma = acesso.exigirEdicao(turmaId, executorId);
+        return salvar(turma, usuarios.buscarPorEmail(email), papel);
     }
 
     private Participacao vincular(Long turmaId, Long usuarioId, Long executorId, PapelTurma papel) {
-        Turma turma = acesso.exigirResponsavel(turmaId, executorId);
-        Usuario usuario = usuarios.buscarPorId(usuarioId);
-        if (repository.existsByUsuarioIdAndTurmaId(usuarioId, turmaId)) {
-            throw new ConflitoException("Usuário já vinculado à turma");
+        Turma turma = acesso.exigirEdicao(turmaId, executorId);
+        return salvar(turma, usuarios.buscarPorId(usuarioId), papel);
+    }
+
+    private Participacao salvar(Turma turma, Usuario usuario, PapelTurma papel) {
+        if (repository.existsByUsuarioIdAndTurmaId(usuario.getId(), turma.getId())) {
+            var anterior = repository.findByUsuarioIdAndTurmaIdAndStatus(usuario.getId(), turma.getId(),
+                    StatusParticipacao.CANCELADA).orElseThrow(() -> new ConflitoException("Usuário já vinculado à turma"));
+            anterior.ativarComo(papel);
+            anterior.getUsuario().getNome();
+            return anterior;
         }
-        Participacao salva = repository.save(new Participacao(papel, StatusParticipacao.ATIVA, usuario, turma));
-        salva.getUsuario().getNome();
-        return salva;
+        return repository.save(new Participacao(papel, StatusParticipacao.ATIVA, usuario, turma));
+    }
+
+    private Participacao exigirVinculo(Long turmaId, Long id, Long executorId) {
+        acesso.exigirEdicao(turmaId, executorId);
+        var p = repository.findById(Validacao.id(id))
+                .filter(v -> v.getTurma().getId().equals(turmaId))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Participação não encontrada"));
+        if (p.getPapel() == PapelTurma.PROFESSOR)
+            throw new ConflitoException("Não é possível alterar o vínculo do responsável");
+        return p;
+    }
+
+    @Transactional
+    public ParticipacaoResponse editar(Long turmaId, Long id, Long executorId, PapelTurma papel) {
+        var p = exigirVinculo(turmaId, id, executorId);
+        if (papel != PapelTurma.ALUNO && papel != PapelTurma.MONITOR)
+            throw new RegraNegocioException("Papel deve ser ALUNO ou MONITOR");
+        if (p.getStatus() != StatusParticipacao.ATIVA) throw new ConflitoException("Participação cancelada");
+        p.ativarComo(papel);
+        return ParticipacaoResponse.from(p, true);
+    }
+
+    @Transactional
+    public ParticipacaoResponse cancelar(Long turmaId, Long id, Long executorId) {
+        var p = exigirVinculo(turmaId, id, executorId);
+        p.cancelar();
+        return ParticipacaoResponse.from(p, true);
+    }
+
+    @Transactional
+    public void excluir(Long turmaId, Long id, Long executorId) {
+        repository.delete(exigirVinculo(turmaId, id, executorId));
     }
 
     @Transactional(readOnly = true)
@@ -79,6 +112,7 @@ public class ParticipacaoService {
         Turma turma = acesso.exigirConsulta(turmaId, executorId);
         boolean incluirEmail = turma.getProfessorResponsavel().getId().equals(executorId);
         return repository.findByTurmaId(turmaId).stream()
+                .filter(p -> incluirEmail || p.getStatus() == StatusParticipacao.ATIVA)
                 .map(p -> ParticipacaoResponse.from(p, incluirEmail))
                 .toList();
     }

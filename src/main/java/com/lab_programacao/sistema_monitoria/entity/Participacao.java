@@ -41,4 +41,11 @@ public class Participacao {
     public StatusParticipacao getStatus() { return status; }
     public Usuario getUsuario() { return usuario; }
     public Turma getTurma() { return turma; }
+
+    public void cancelar() { status = StatusParticipacao.CANCELADA; }
+
+    public void ativarComo(PapelTurma papel) {
+        this.papel = papel;
+        this.status = StatusParticipacao.ATIVA;
+    }
 }
