@@ -23,6 +23,7 @@ export interface Disciplina {
   id: number;
   nome: string;
   codigo: string;
+  cancelada: boolean;
 }
 
 export interface Turma {
@@ -32,7 +33,11 @@ export interface Turma {
   fusoHorario: string;
   status: StatusTurma;
   disciplinaId: number;
+  disciplinaNome: string;
+  disciplinaCodigo: string;
   professorResponsavelId: number;
+  professorResponsavelNome: string;
+  meuPapel: PapelTurma;
 }
 
 export interface Participacao {

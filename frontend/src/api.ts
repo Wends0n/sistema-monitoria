@@ -9,13 +9,16 @@ import type {
   UsuarioItem,
 } from './types';
 
-interface CsrfTokenInfo {
-  headerName: string;
-  parameterName: string;
-  token: string;
+const TOKEN_KEY = 'sistema-monitoria.access-token';
+
+function getToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
 }
 
-let cachedCsrf: CsrfTokenInfo | null = null;
+function setToken(token: string | null): void {
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
 
 export class ApiError extends Error {
   status: number;
@@ -27,25 +30,6 @@ export class ApiError extends Error {
     this.status = status;
     this.campos = campos ?? {};
   }
-}
-
-export async function refreshCsrf(): Promise<CsrfTokenInfo> {
-  const res = await fetch('/api/auth/csrf', {
-    method: 'GET',
-    credentials: 'include',
-    headers: { Accept: 'application/json' },
-  });
-  if (!res.ok) {
-    throw new ApiError(res.status, 'Não foi possível obter token de segurança.');
-  }
-  const data = (await res.json()) as CsrfTokenInfo;
-  cachedCsrf = data;
-  return data;
-}
-
-async function getCsrf(): Promise<CsrfTokenInfo> {
-  if (cachedCsrf) return cachedCsrf;
-  return refreshCsrf();
 }
 
 async function parseError(res: Response): Promise<ApiError> {
@@ -74,45 +58,25 @@ async function parseError(res: Response): Promise<ApiError> {
 async function request<T>(
   path: string,
   options: RequestInit = {},
-  retriedCsrf = false,
 ): Promise<T> {
   const method = (options.method || 'GET').toUpperCase();
-  const isMutating = method !== 'GET' && method !== 'HEAD';
 
   const headers = new Headers(options.headers || {});
   if (!headers.has('Accept')) {
     headers.set('Accept', 'application/json');
   }
 
-  if (isMutating) {
-    const csrf = await getCsrf();
-    headers.set(csrf.headerName, csrf.token);
-  }
+  const token = getToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
 
   const res = await fetch(path, {
     ...options,
     method,
-    credentials: 'include',
     headers,
   });
 
-  // Caso o token CSRF tenha rotacionado ou expirado em uma mutação, renova uma vez e repete
-  if (res.status === 403 && isMutating && !retriedCsrf) {
-    const cloned = res.clone();
-    let text = '';
-    try {
-      text = await cloned.text();
-    } catch {
-      // ignora erro de leitura do corpo
-    }
-    if (text.includes('CSRF')) {
-      cachedCsrf = null;
-      await refreshCsrf();
-      return request<T>(path, options, true);
-    }
-  }
-
   if (!res.ok) {
+    if (res.status === 401) setToken(null);
     throw await parseError(res);
   }
 
@@ -129,8 +93,6 @@ export const api = {
       return request<PerfilUsuario>('/api/auth/me');
     },
     async cadastro(nome: string, email: string, senha: string): Promise<UsuarioItem> {
-      cachedCsrf = null;
-      await refreshCsrf();
       return request<UsuarioItem>('/api/auth/cadastro', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -138,24 +100,16 @@ export const api = {
       });
     },
     async login(email: string, senha: string): Promise<void> {
-      cachedCsrf = null;
-      await refreshCsrf();
-      const body = new URLSearchParams({ email, senha });
-      await request<void>('/api/auth/login', {
+      setToken(null);
+      const data = await request<{ accessToken: string; tokenType: string; expiresIn: number }>('/api/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: body.toString(),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, senha }),
       });
-      // A sessão rotaciona no login do Spring Security; renova o CSRF imediatamente
-      cachedCsrf = null;
-      await refreshCsrf();
+      setToken(data.accessToken);
     },
     async logout(): Promise<void> {
-      try {
-        await request<void>('/api/auth/logout', { method: 'POST' });
-      } finally {
-        cachedCsrf = null;
-      }
+      setToken(null);
     },
   },
 
