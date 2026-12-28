@@ -10,6 +10,7 @@ import type {
 } from './types';
 
 const TOKEN_KEY = 'sistema-monitoria.access-token';
+const API_BASE_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
 function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -69,7 +70,7 @@ async function request<T>(
   const token = getToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
-  const res = await fetch(path, {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     method,
     headers,
